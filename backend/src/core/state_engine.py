@@ -8,10 +8,10 @@ from src.models.telemetry import (
 
 
 class StateEngine:
-    \"\"\"
+    """
     Fuses VisionMetrics and KeystrokeMetrics into a smoothed
     Cognitive Load & Frustration Index (0-100) and classifies state.
-    \"\"\"
+    """
 
     def __init__(self, ema_alpha: float = 0.3) -> None:
         self._alpha = ema_alpha

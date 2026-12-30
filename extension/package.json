@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "biocode",
   "displayName": "BioCode: Bio-Adaptive IDE",
   "description": "Real-time emotion, stress, and fatigue-aware adaptive workspace for VS Code with local Ollama error explanations.",

@@ -1,4 +1,4 @@
-﻿export class OllamaClient {
+export class OllamaClient {
   constructor(
     private readonly endpoint: string,
     private readonly model: string
@@ -28,7 +28,7 @@
     });
 
     if (!response.ok) {
-      throw new Error(\Ollama API returned HTTP \\);
+      throw new Error(`Ollama API returned HTTP ${response.status}`);
     }
 
     const data = (await response.json()) as { response?: string };

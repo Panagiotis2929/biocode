@@ -1,4 +1,4 @@
-﻿import * as vscode from 'vscode';
+import * as vscode from 'vscode';
 
 export class HintPanel {
   private static currentPanel: vscode.WebviewPanel | undefined;
@@ -32,7 +32,7 @@ export class HintPanel {
   }
 
   private static renderHtml(title: string, errorText: string, explanation: string): string {
-    return \<!DOCTYPE html>
+    return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -44,16 +44,16 @@ export class HintPanel {
   </style>
 </head>
 <body>
-  <h2>🌿 \</h2>
+  <h2>🌿 ${HintPanel.escapeHtml(title)}</h2>
   <div class="card">
     <h3>Friendly Breakdown (Local Ollama)</h3>
-    <p>\</p>
+    <p>${HintPanel.escapeHtml(explanation).replace(/\n/g, '<br/>')}</p>
   </div>
   <div class="card">
     <h3>Original Error Context</h3>
-    <pre>\</pre>
+    <pre>${HintPanel.escapeHtml(errorText)}</pre>
   </div>
 </body>
-</html>\;
+</html>`;
   }
 }

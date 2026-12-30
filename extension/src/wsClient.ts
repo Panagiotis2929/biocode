@@ -1,4 +1,4 @@
-﻿import WebSocket from 'ws';
+import WebSocket from 'ws';
 
 export type DeveloperState = 'NORMAL' | 'ELEVATED' | 'HIGH_FRUSTRATION' | 'FATIGUE';
 

@@ -1,4 +1,4 @@
-﻿import * as vscode from 'vscode';
+import * as vscode from 'vscode';
 import { BioCodeWsClient } from './wsClient';
 import { BioCodeStatusBar } from './statusBar';
 import { StateMutator } from './stateMutator';
@@ -39,7 +39,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('biocode.toggleAdaptation', () => {
       adaptationEnabled = !adaptationEnabled;
       vscode.window.showInformationMessage(
-        \BioCode adaptive mode \.\
+        `BioCode adaptive mode ${adaptationEnabled ? 'enabled' : 'paused'}.`
       );
     }),
     vscode.commands.registerCommand('biocode.reconnect', () => {
@@ -66,7 +66,7 @@ export function activate(context: vscode.ExtensionContext): void {
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             vscode.window.showErrorMessage(
-              \BioCode could not reach Ollama (\). Ensure Ollama is running locally.\
+              `BioCode could not reach Ollama (${msg}). Ensure Ollama is running locally.`
             );
           }
         }

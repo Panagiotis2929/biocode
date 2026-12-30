@@ -8,10 +8,10 @@ from src.models.telemetry import KeystrokeMetrics
 
 
 class KeystrokeSensor:
-    \"\"\"
+    """
     Privacy-first keystroke dynamics tracker.
     Never logs or stores actual characters—only timestamps and backspace counts.
-    \"\"\"
+    """
 
     def __init__(self, window_sec: float = CONFIG.keystroke_window_sec) -> None:
         self._window_sec = window_sec
