@@ -3,6 +3,7 @@
 Real-time, local-first developer monitoring inside VS Code combining **computer vision** and **keystroke dynamics** to track focus, fatigue, and frustration. All video runs strictly in RAM.
 
 <img width="178" height="45" alt="image" src="https://github.com/user-attachments/assets/51b9e047-9297-4001-a7ab-c07f6fa06a52" />
+
 <img width="541" height="95" alt="image" src="https://github.com/user-attachments/assets/d177ef0e-3256-4564-986e-3294df60f93d" />
 
 ## Features
