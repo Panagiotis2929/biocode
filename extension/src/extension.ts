@@ -108,7 +108,7 @@ export function activate(context: vscode.ExtensionContext): void {
         async () => {
           try {
             const explanation = await ollama.explainError(errorText);
-            HintPanel.show('Take It Easy — Here Is What Happened', errorText, explanation);
+            HintPanel.createOrShow(explanation, errorText, ollamaModel);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             vscode.window.showErrorMessage(
