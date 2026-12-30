@@ -23,6 +23,11 @@ MODEL_PATH = os.path.join(
     "emotion-ferplus-8.onnx",
 )
 
+# Calibration & smoothing constants
+CALIBRATION_DURATION_SEC = 5.0
+EMA_ALPHA = 0.22  # Lower = smoother, higher = more reactive
+SENSITIVITY_BOOST = 175.0
+
 
 def _softmax(x: np.ndarray) -> np.ndarray:
     e = np.exp(x - np.max(x))
@@ -31,9 +36,13 @@ def _softmax(x: np.ndarray) -> np.ndarray:
 
 class VisionSensor:
     """
-    Real-time local webcam analyzer using OpenCV Haar Cascades + FER+ ONNX emotion model.
-    Compatible with Python 3.15+ and OpenCV 5.x with zero extra ML dependencies.
-    Frames remain strictly in memory and are discarded immediately after inference.
+    Production-ready local webcam analyzer using OpenCV Haar Cascades + FER+ ONNX.
+    Features:
+    - Windows DirectShow (MJPG 640x480) stability
+    - Histogram equalization for low-light accuracy
+    - Automatic 5-second personal neutral baseline calibration
+    - Exponential Moving Average (EMA) smoothing to prevent spikes
+    - Strictly in-memory processing (no frames saved or transmitted)
     """
 
     def __init__(self, camera_index: int = CONFIG.camera_index) -> None:
@@ -43,6 +52,15 @@ class VisionSensor:
         self._lock = threading.Lock()
         self._latest = VisionMetrics()
         self._eyes_missing_since: float | None = None
+
+        # Calibration state
+        self._calibration_samples: list[float] = []
+        self._calibration_start: float | None = None
+        self._baseline_neg: float | None = None
+
+        # Smoothing state
+        self._smoothed_frustration = 0.0
+        self._smoothed_brow = 0.0
 
     def start(self) -> None:
         if self._running:
@@ -60,6 +78,35 @@ class VisionSensor:
     def get_metrics(self) -> VisionMetrics:
         with self._lock:
             return self._latest.model_copy()
+
+    def _compute_raw_frustration(
+        self, emotion_net: cv2.dnn.Net | None, face_gray: np.ndarray, roi_gray: np.ndarray
+    ) -> tuple[float, float]:
+        if emotion_net is None:
+            tension = float(np.clip(np.std(roi_gray) / 100.0, 0.0, 1.0))
+            return tension * 35.0, tension
+
+        # Normalize lighting for low-light robustness
+        equalized = cv2.equalizeHist(face_gray)
+        face_64 = cv2.resize(equalized, (64, 64)).astype(np.float32)
+        blob = face_64.reshape(1, 1, 64, 64)
+
+        emotion_net.setInput(blob)
+        probs = _softmax(emotion_net.forward()[0])
+        p = dict(zip(EMOTIONS, probs))
+
+        neg_raw = max(0.0, 1.0 - p["neutral"] - p["happiness"])
+        weighted = (
+            p["anger"] * 1.25
+            + p["disgust"] * 1.15
+            + p["contempt"] * 0.95
+            + p["fear"] * 0.70
+            + p["sadness"] * 0.55
+        )
+        raw_neg = max(neg_raw, weighted)
+        brow_intensity = float(np.clip(p["anger"] + p["disgust"] + p["contempt"], 0.0, 1.0))
+
+        return raw_neg, brow_intensity
 
     def _loop(self) -> None:
         cap = cv2.VideoCapture(self._camera_index, cv2.CAP_DSHOW)
@@ -97,6 +144,9 @@ class VisionSensor:
                 faces = face_cascade.detectMultiScale(gray, scaleFactor=1.2, minNeighbors=5)
 
                 if len(faces) == 0:
+                    # Decay smoothly when face leaves frame instead of hard drop
+                    self._smoothed_frustration *= 0.85
+                    self._smoothed_brow *= 0.85
                     with self._lock:
                         self._latest = VisionMetrics(face_detected=False)
                     self._eyes_missing_since = None
@@ -120,42 +170,45 @@ class VisionSensor:
 
                 ear_proxy = 0.30 if len(eyes) >= 2 else (0.22 if len(eyes) == 1 else 0.15)
 
+                raw_neg, brow_raw = self._compute_raw_frustration(emotion_net, face_gray, roi_gray)
+
                 if emotion_net is not None:
-                    face_64 = cv2.resize(face_gray, (64, 64)).astype(np.float32)
-                    blob = face_64.reshape(1, 1, 64, 64)
-                    emotion_net.setInput(blob)
-                    probs = _softmax(emotion_net.forward()[0])
-                    p = dict(zip(EMOTIONS, probs))
+                    # 5-second auto-calibration for personal neutral face
+                    if self._baseline_neg is None:
+                        if self._calibration_start is None:
+                            self._calibration_start = now
+                        self._calibration_samples.append(raw_neg)
+                        if (now - self._calibration_start) >= CALIBRATION_DURATION_SEC:
+                            self._baseline_neg = float(np.median(self._calibration_samples))
+                            print(
+                                f"[VisionSensor] Calibrated neutral baseline={self._baseline_neg:.3f}",
+                                flush=True,
+                            )
+                        adjusted_neg = 0.0
+                    else:
+                        # Measure deviation above personal baseline
+                        adjusted_neg = max(0.0, raw_neg - self._baseline_neg * 0.85)
 
-                    # Χρησιμοποιούμε 1 - neutral - happiness ώστε να πιάνει κάθε αρνητική/τεταμένη έκφραση
-                    # και βάζουμε boost (x1.6) γιατί σε webcam τα probabilities του FER+ είναι χαμηλά
-                    neg_raw = max(0.0, 1.0 - p["neutral"] - p["happiness"])
-                    weighted = (
-                        p["anger"] * 1.2
-                        + p["disgust"] * 1.1
-                        + p["contempt"] * 0.9
-                        + p["fear"] * 0.7
-                        + p["sadness"] * 0.6
-                    )
-                    frustration = float(np.clip(max(neg_raw, weighted) * 160.0, 0.0, 100.0))
-                    brow_intensity = float(np.clip(p["anger"] + p["disgust"] + p["contempt"], 0.0, 1.0))
-
-                    print(
-                        f"[Vision] neutral={p['neutral']:.2f} anger={p['anger']:.2f} "
-                        f"disgust={p['disgust']:.2f} happy={p['happiness']:.2f} -> score={frustration:.1f}",
-                        flush=True,
-                    )
+                    target_frustration = float(np.clip(adjusted_neg * SENSITIVITY_BOOST, 0.0, 100.0))
                 else:
-                    tension = float(np.clip(np.std(roi_gray) / 100.0, 0.0, 1.0))
-                    frustration = tension * 35.0
-                    brow_intensity = tension
+                    target_frustration = raw_neg
+
+                # EMA smoothing
+                self._smoothed_frustration = (
+                    (1.0 - EMA_ALPHA) * self._smoothed_frustration
+                    + EMA_ALPHA * target_frustration
+                )
+                self._smoothed_brow = (
+                    (1.0 - EMA_ALPHA) * self._smoothed_brow
+                    + EMA_ALPHA * brow_raw
+                )
 
                 metrics = VisionMetrics(
                     face_detected=True,
-                    frustration_score=round(frustration, 1),
+                    frustration_score=round(self._smoothed_frustration, 1),
                     fatigue_detected=fatigue,
                     eye_aspect_ratio=round(ear_proxy, 3),
-                    brow_furrow_intensity=round(brow_intensity, 3),
+                    brow_furrow_intensity=round(self._smoothed_brow, 3),
                 )
                 with self._lock:
                     self._latest = metrics
