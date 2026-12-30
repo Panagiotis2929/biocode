@@ -39,7 +39,7 @@ class VisionSensor:
             return self._latest.model_copy()
 
     def _loop(self) -> None:
-        cap = cv2.VideoCapture(self._camera_index)
+        cap = cv2.VideoCapture(self._camera_index, cv2.CAP_DSHOW)
         if not cap.isOpened():
             print("[VisionSensor] Webcam unavailable; reporting face_detected=False.")
             return
