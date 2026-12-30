@@ -1,15 +1,38 @@
-﻿import time
+﻿import os
+import time
 import threading
 import cv2
 import numpy as np
 from src.config import CONFIG
 from src.models.telemetry import VisionMetrics
 
+EMOTIONS = (
+    "neutral",
+    "happiness",
+    "surprise",
+    "sadness",
+    "anger",
+    "disgust",
+    "fear",
+    "contempt",
+)
+
+MODEL_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+    "models",
+    "emotion-ferplus-8.onnx",
+)
+
+
+def _softmax(x: np.ndarray) -> np.ndarray:
+    e = np.exp(x - np.max(x))
+    return e / e.sum()
+
 
 class VisionSensor:
     """
-    Real-time local webcam analyzer using OpenCV Haar Cascades.
-    Compatible with Python 3.15+ and OpenCV 5.x without deprecated MediaPipe APIs.
+    Real-time local webcam analyzer using OpenCV Haar Cascades + FER+ ONNX emotion model.
+    Compatible with Python 3.15+ and OpenCV 5.x with zero extra ML dependencies.
     Frames remain strictly in memory and are discarded immediately after inference.
     """
 
@@ -56,6 +79,13 @@ class VisionSensor:
             cv2.data.haarcascades + "haarcascade_eye.xml"
         )
 
+        emotion_net = None
+        if os.path.exists(MODEL_PATH):
+            emotion_net = cv2.dnn.readNetFromONNX(MODEL_PATH)
+            print("[VisionSensor] FER+ ONNX emotion model loaded.")
+        else:
+            print(f"[VisionSensor] Emotion model not found at {MODEL_PATH}; using fallback.")
+
         try:
             while self._running:
                 ok, frame = cap.read()
@@ -74,6 +104,7 @@ class VisionSensor:
                     continue
 
                 x, y, w, h = faces[0]
+                face_gray = gray[y : y + h, x : x + w]
                 roi_gray = gray[y : y + int(h * 0.6), x : x + w]
                 eyes = eye_cascade.detectMultiScale(roi_gray, scaleFactor=1.1, minNeighbors=4)
 
@@ -87,16 +118,36 @@ class VisionSensor:
                 else:
                     self._eyes_missing_since = None
 
-                # Estimate mild visual strain proxy from upper-face contrast/tension
                 ear_proxy = 0.30 if len(eyes) >= 2 else (0.22 if len(eyes) == 1 else 0.15)
-                tension = float(np.clip(np.std(roi_gray) / 100.0, 0.0, 1.0))
+
+                if emotion_net is not None:
+                    face_64 = cv2.resize(face_gray, (64, 64)).astype(np.float32)
+                    blob = face_64.reshape(1, 1, 64, 64)
+                    emotion_net.setInput(blob)
+                    probs = _softmax(emotion_net.forward()[0])
+                    p = dict(zip(EMOTIONS, probs))
+
+                    # Συνδυάζουμε αρνητικές εκφράσεις σε frustration_score (0-100)
+                    neg = (
+                        p["anger"] * 1.0
+                        + p["disgust"] * 0.9
+                        + p["contempt"] * 0.7
+                        + p["fear"] * 0.6
+                        + p["sadness"] * 0.4
+                    )
+                    frustration = float(np.clip(neg * 100.0, 0.0, 100.0))
+                    brow_intensity = float(np.clip(p["anger"] + p["disgust"] + p["contempt"], 0.0, 1.0))
+                else:
+                    tension = float(np.clip(np.std(roi_gray) / 100.0, 0.0, 1.0))
+                    frustration = tension * 35.0
+                    brow_intensity = tension
 
                 metrics = VisionMetrics(
                     face_detected=True,
-                    frustration_score=round(tension * 35.0, 1),
+                    frustration_score=round(frustration, 1),
                     fatigue_detected=fatigue,
                     eye_aspect_ratio=round(ear_proxy, 3),
-                    brow_furrow_intensity=round(tension, 3),
+                    brow_furrow_intensity=round(brow_intensity, 3),
                 )
                 with self._lock:
                     self._latest = metrics
