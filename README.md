@@ -1,45 +1,33 @@
-# BioCode Telemetry Engine
+# BioCode
 
-A real-time, privacy-first developer state monitoring system that combines local computer vision and keystroke dynamics to estimate focus, fatigue, and frustration inside VS Code.
-
-All video processing runs **100% locally in memory** — no frames are ever saved to disk or transmitted over the network.
-
----
+Real-time, local-first developer monitoring inside VS Code combining **computer vision** and **keystroke dynamics** to track focus, fatigue, and frustration. All video runs strictly in RAM.
 
 ## Features
+- **Face & Eye Tracking:** OpenCV Haar Cascades for presence and `20-20-20` fatigue alerts.
+- **Emotion Recognition:** `emotion-ferplus-8.onnx` via `cv2.dnn` (no TensorFlow/PyTorch needed).
+- **Robust Vision Pipeline:** `CAP_DSHOW` + `MJPG 640x480` (Windows stability), `cv2.equalizeHist` (low-light), 5s auto-calibration baseline, and EMA smoothing (`0.22`).
+- **VS Code Extension:** WebSocket stream (`ws://127.0.0.1:8765/ws`) driving status bar metrics, notifications, and theme changes (`extension/src/stateMutator.ts`).
 
-- **Real-Time Face & Eye Tracking:** OpenCV Haar Cascades detect face presence and eye state to trigger fatigue alerts (e.g., 20-20-20 eye break notifications).
-- **Emotion & Frustration Recognition (FER+ ONNX):** Uses `emotion-ferplus-8.onnx` directly via `cv2.dnn` (zero TensorFlow/PyTorch dependencies) to classify facial expressions (`neutral`, `happiness`, `surprise`, `sadness`, `anger`, `disgust`, `fear`, `contempt`).
-- **Low-Light Robustness:** Applies histogram equalization (`cv2.equalizeHist`) to face crops before inference.
-- **Auto-Calibration:** Automatically builds a 5-second personal neutral baseline on startup to minimize false positives.
-- **EMA Smoothing:** Applies Exponential Moving Average smoothing to eliminate frame-to-frame spikes caused by blinks or head movement.
-- **Windows DirectShow Stability:** Uses `CAP_DSHOW` with `MJPG` encoding at `640x480` to prevent stream corruption on Windows webcams.
-- **VS Code Integration:** Streams real-time telemetry over WebSockets (`ws://127.0.0.1:8765/ws`) to the BioCode VS Code extension.
+## Setup
 
----
+### 1. Download model (PowerShell)
+    New-Item -ItemType Directory -Force -Path ".\backend\models"
+    Invoke-WebRequest -Uri "https://github.com/onnx/models/raw/main/validated/vision/body_analysis/emotion_ferplus/model/emotion-ferplus-8.onnx" -OutFile ".\backend\models\emotion-ferplus-8.onnx"
 
-## Tech Stack
+### 2. Set camera index
+Open `backend/src/config.py` and set `camera_index: int = 1` (or your physical webcam index).
 
-- **Backend:** Python 3.15, FastAPI, Uvicorn, OpenCV (`cv2`), NumPy
-- **ML Model:** FER+ ONNX (`emotion-ferplus-8.onnx`) via OpenCV DNN
-- **Extension:** TypeScript, VS Code Extension API
+### 3. Run backend
+    Stop-Process -Name python -Force -ErrorAction SilentlyContinue
+    cd backend
+    python -m uvicorn src.main:app --host 127.0.0.1 --port 8765
 
----
+Hold a neutral face for the first **5 seconds** while baseline calibration finishes.
 
-## Project Structure
+## Troubleshooting
+- **Gray/virtual camera:** Scan indices (`0..3`) with `cv2.VideoCapture(i, cv2.CAP_DSHOW)` and update `camera_index`.
+- **Corrupted/black frames:** Keep `CAP_DSHOW`, `MJPG`, and `640x480` enabled in `vision_sensor.py`.
+- **Theme turns Light:** Handled by `extension/src/stateMutator.ts` on fatigue alerts (manual reset: `Ctrl+K`, `Ctrl+T` -> `Dark Modern`).
 
-```text
-biocode/
-├── backend/
-│   ├── models/
-│   │   └── emotion-ferplus-8.onnx    # Downloaded locally (not tracked if gitignored)
-│   └── src/
-│       ├── config.py                 # Camera index, weights & thresholds
-│       ├── main.py                   # FastAPI & WebSocket server
-│       ├── models/
-│       │   └── telemetry.py          # Pydantic telemetry schemas
-│       └── sensors/
-│           └── vision_sensor.py      # OpenCV + FER+ ONNX VisionSensor
-└── extension/
-    └── src/
-        └── stateMutator.ts           # VS Code UI/theme & notification handler
+## Privacy
+Zero frames saved to disk or sent outside `127.0.0.1`.
