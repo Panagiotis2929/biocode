@@ -40,6 +40,11 @@ class VisionSensor:
 
     def _loop(self) -> None:
         cap = cv2.VideoCapture(self._camera_index, cv2.CAP_DSHOW)
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        time.sleep(0.5)
+
         if not cap.isOpened():
             print("[VisionSensor] Webcam unavailable; reporting face_detected=False.")
             return
