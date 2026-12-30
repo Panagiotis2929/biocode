@@ -127,16 +127,24 @@ class VisionSensor:
                     probs = _softmax(emotion_net.forward()[0])
                     p = dict(zip(EMOTIONS, probs))
 
-                    # Συνδυάζουμε αρνητικές εκφράσεις σε frustration_score (0-100)
-                    neg = (
-                        p["anger"] * 1.0
-                        + p["disgust"] * 0.9
-                        + p["contempt"] * 0.7
-                        + p["fear"] * 0.6
-                        + p["sadness"] * 0.4
+                    # Χρησιμοποιούμε 1 - neutral - happiness ώστε να πιάνει κάθε αρνητική/τεταμένη έκφραση
+                    # και βάζουμε boost (x1.6) γιατί σε webcam τα probabilities του FER+ είναι χαμηλά
+                    neg_raw = max(0.0, 1.0 - p["neutral"] - p["happiness"])
+                    weighted = (
+                        p["anger"] * 1.2
+                        + p["disgust"] * 1.1
+                        + p["contempt"] * 0.9
+                        + p["fear"] * 0.7
+                        + p["sadness"] * 0.6
                     )
-                    frustration = float(np.clip(neg * 100.0, 0.0, 100.0))
+                    frustration = float(np.clip(max(neg_raw, weighted) * 160.0, 0.0, 100.0))
                     brow_intensity = float(np.clip(p["anger"] + p["disgust"] + p["contempt"], 0.0, 1.0))
+
+                    print(
+                        f"[Vision] neutral={p['neutral']:.2f} anger={p['anger']:.2f} "
+                        f"disgust={p['disgust']:.2f} happy={p['happiness']:.2f} -> score={frustration:.1f}",
+                        flush=True,
+                    )
                 else:
                     tension = float(np.clip(np.std(roi_gray) / 100.0, 0.0, 1.0))
                     frustration = tension * 35.0
