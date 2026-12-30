@@ -44,7 +44,7 @@ export class HintPanel {
   </style>
 </head>
 <body>
-  <h2>🌿 ${HintPanel.escapeHtml(title)}</h2>
+  <h2>πΏ ${HintPanel.escapeHtml(title)}</h2>
   <div class="card">
     <h3>Friendly Breakdown (Local Ollama)</h3>
     <p>${HintPanel.escapeHtml(explanation).replace(/\n/g, '<br/>')}</p>

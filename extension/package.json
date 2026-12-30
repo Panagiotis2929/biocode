@@ -1,42 +1,77 @@
 {
-  "name": "biocode",
-  "displayName": "BioCode: Bio-Adaptive IDE",
-  "description": "Real-time emotion, stress, and fatigue-aware adaptive workspace for VS Code with local Ollama error explanations.",
-  "version": "0.1.0",
-  "publisher": "panagiotis2929",
-  "engines": { "vscode": "^1.93.0" },
-  "categories": ["Other", "Machine Learning"],
-  "activationEvents": ["onStartupFinished"],
-  "main": "./out/extension.js",
-  "contributes": {
-    "commands": [
-      { "command": "biocode.toggleAdaptation", "title": "BioCode: Toggle Adaptive Mode" },
-      { "command": "biocode.explainLastError", "title": "BioCode: Explain Last Error with Local AI" },
-      { "command": "biocode.reconnect", "title": "BioCode: Reconnect Telemetry Engine" }
-    ],
-    "configuration": {
-      "title": "BioCode",
-      "properties": {
-        "biocode.wsUrl": { "type": "string", "default": "ws://127.0.0.1:8765/ws" },
-        "biocode.ollamaUrl": { "type": "string", "default": "http://127.0.0.1:11434/api/generate" },
-        "biocode.ollamaModel": { "type": "string", "default": "llama3.2:3b" },
-        "biocode.frustrationThreshold": { "type": "number", "default": 75 },
-        "biocode.calmingTheme": { "type": "string", "default": "Quiet Light" }
-      }
-    }
-  },
-  "scripts": {
-    "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
-  },
-  "devDependencies": {
-    "@types/node": "^20.14.0",
-    "@types/vscode": "^1.93.0",
-    "@types/ws": "^8.5.12",
-    "typescript": "^5.5.0"
-  },
-  "dependencies": {
-    "ws": "^8.18.0"
-  }
+    "name":  "biocode",
+    "displayName":  "BioCode: Bio-Adaptive IDE",
+    "description":  "Real-time emotion, stress, and fatigue-aware adaptive workspace for VS Code with local Ollama error explanations.",
+    "version":  "0.1.0",
+    "publisher":  "panagiotis2929",
+    "engines":  {
+                    "vscode":  "^1.93.0"
+                },
+    "categories":  [
+                       "Other",
+                       "Machine Learning"
+                   ],
+    "activationEvents":  [
+                             "onStartupFinished"
+                         ],
+    "main":  "./out/extension.js",
+    "contributes":  {
+                        "commands":  [
+                                         {
+                                             "command":  "biocode.toggleAdaptation",
+                                             "title":  "BioCode: Toggle Adaptive Mode"
+                                         },
+                                         {
+                                             "command":  "biocode.explainLastError",
+                                             "title":  "BioCode: Explain Last Error with Local AI"
+                                         },
+                                         {
+                                             "command":  "biocode.reconnect",
+                                             "title":  "BioCode: Reconnect Telemetry Engine"
+                                         },
+                                         {
+                                             "command":  "biocode.openHeatmap",
+                                             "title":  "BioCode: Open Stress Heatmap"
+                                         }
+                                     ],
+                        "configuration":  {
+                                              "title":  "BioCode",
+                                              "properties":  {
+                                                                 "biocode.wsUrl":  {
+                                                                                       "type":  "string",
+                                                                                       "default":  "ws://127.0.0.1:8765/ws"
+                                                                                   },
+                                                                 "biocode.ollamaUrl":  {
+                                                                                           "type":  "string",
+                                                                                           "default":  "http://127.0.0.1:11434/api/generate"
+                                                                                       },
+                                                                 "biocode.ollamaModel":  {
+                                                                                             "type":  "string",
+                                                                                             "default":  "llama3.2:3b"
+                                                                                         },
+                                                                 "biocode.frustrationThreshold":  {
+                                                                                                      "type":  "number",
+                                                                                                      "default":  75
+                                                                                                  },
+                                                                 "biocode.calmingTheme":  {
+                                                                                              "type":  "string",
+                                                                                              "default":  "Quiet Light"
+                                                                                          }
+                                                             }
+                                          }
+                    },
+    "scripts":  {
+                    "vscode:prepublish":  "npm run compile",
+                    "compile":  "tsc -p ./",
+                    "watch":  "tsc -watch -p ./"
+                },
+    "devDependencies":  {
+                            "@types/node":  "^20.14.0",
+                            "@types/vscode":  "^1.93.0",
+                            "@types/ws":  "^8.5.12",
+                            "typescript":  "^5.5.0"
+                        },
+    "dependencies":  {
+                         "ws":  "^8.18.0"
+                     }
 }
